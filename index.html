@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AR Shooter Prototype</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: black;
+            font-family: Arial, sans-serif;
+        }
+        
+        /* Видео с камеры на заднем плане */
+        #camera-stream {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: 1;
+        }
+
+        /* Интерфейс (счет и кнопка старта) */
+        #ui-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none; /* Чтобы клики проходили сквозь интерфейс */
+        }
+
+        #score-board {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px #000;
+        }
+
+        /* Кнопка старта */
+        #start-btn {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 15px 30px;
+            font-size: 20px;
+            background: #ff9800;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            pointer-events: auto;
+            cursor: pointer;
+        }
+
+        /* Цели (Враги) */
+        .target {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            background: radial-gradient(circle, red 40%, darkred 90%);
+            border-radius: 50%;
+            border: 2px solid white;
+            z-index: 5;
+            cursor: pointer;
+            box-shadow: 0 0 10px red;
+            animation: popIn 0.3s ease-out;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Видео поток -->
+    <video id="camera-stream" autoplay playsinline muted></video>
+
+    <!-- Слой интерфейса -->
+    <div id="ui-layer">
+        <div id="score-board">Счет: 0</div>
+        <button id="start-btn" onclick="startGame()">НАЧАТЬ ИГРУ</button>
+    </div>
+
+    <!-- Звук выстрела (синтезированный, не нужен файл) -->
+
+    <script>
+        let score = 0;
+        let gameActive = false;
+        const videoElement = document.getElementById('camera-stream');
+        const scoreElement = document.getElementById('score-board');
+        const startBtn = document.getElementById('start-btn');
+
+        // 1. Функция доступа к камере
+        async function initCamera() {
+            try {
+                // Запрашиваем заднюю камеру (environment)
+                const stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment' }, 
+                    audio: false 
+                });
+                videoElement.srcObject = stream;
+            } catch (err) {
+                alert("Ошибка доступа к камере! Разрешите доступ и убедитесь, что сайт открыт через HTTPS.");
+                console.error(err);
+            }
+        }
+
+        // 2. Логика игры
+        function startGame() {
+            initCamera(); // Включаем камеру
+            startBtn.style.display = 'none';
+            score = 0;
+            updateScore();
+            gameActive = true;
+            
+            // Запускаем появление врагов каждые 0.8 секунды
+            setInterval(spawnTarget, 800);
+        }
+
+        function spawnTarget() {
+            if (!gameActive) return;
+
+            const target = document.createElement('div');
+            target.classList.add('target');
+
+            // Случайная позиция на экране (минус размер круга, чтобы не ушел за край)
+            const x = Math.random() * (window.innerWidth - 60);
+            const y = Math.random() * (window.innerHeight - 60);
+
+            target.style.left = x + 'px';
+            target.style.top = y + 'px';
+
+            // Событие клика (выстрела)
+            target.addEventListener('click', function() {
+                shoot(target);
+            });
+            
+            // Поддержка тача для телефонов
+            target.addEventListener('touchstart', function(e) {
+                e.preventDefault(); // Предотвратить зум и скролл
+                shoot(target);
+            });
+
+            document.body.appendChild(target);
+
+            // Удалить цель, если не успел нажать за 2 секунды
+            setTimeout(() => {
+                if (target.parentNode) {
+                    target.remove();
+                }
+            }, 2000);
+        }
+
+        function shoot(target) {
+            // Эффект попадания
+            score++;
+            updateScore();
+            target.remove();
+            
+            // Простая вибрация при попадании (если телефон поддерживает)
+            if (navigator.vibrate) navigator.vibrate(50);
+        }
+
+        function updateScore() {
+            scoreElement.innerText = "Счет: " + score;
+        }
+
+    </script>
+</body>
+</html>
